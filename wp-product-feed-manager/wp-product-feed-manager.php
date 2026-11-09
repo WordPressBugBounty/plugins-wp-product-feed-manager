@@ -7,7 +7,7 @@
  * Author URI: https://www.wpmarketingrobot.com
  * Developer: Michel Jongbloed
  * Developer URI: https://www.wpmarketingrobot.com
- * Version: 2.24.1
+ * Version: 2.24.2
  * Modified: 23-10-2026
  * WC requires at least: 8.4
  * WC tested up to: 11.2.1
@@ -54,7 +54,7 @@ if ( ! class_exists( 'WP_Product_Feed_Manager' ) ) :
 		 *
 		 * @var string  Containing the version number of the plugin.
 		 */
-		public $version = '2.24.1';
+		public $version = '2.24.2';
 
 		/**
 		 * Author Name.

@@ -32,17 +32,26 @@ if ( ! class_exists( 'WPPRFM_Queries' ) ) :
 		}
 
 		public function read_feed( $feed_id ) {
+			$feed_id = absint( $feed_id );
+			if ( ! $feed_id ) {
+				return array();
+			}
+
 			$wppfm_queries_class = new WPPFM_Queries();
 
-			/** @noinspection SqlResolve */
 			$result = $this->_wpdb->get_results(
-				"
-				SELECT product_feed_id, title, feed_description, schedule, url, status_id, feed_type_id, aggregator_name, publisher_name, publisher_favicon_url
-				FROM {$this->_wpdb->prefix}feedmanager_product_feed
-				WHERE product_feed_id = $feed_id
-				",
+				$this->_wpdb->prepare(
+					"SELECT product_feed_id, title, feed_description, schedule, url, status_id, feed_type_id, aggregator_name, publisher_name, publisher_favicon_url
+					FROM {$this->_wpdb->prefix}feedmanager_product_feed
+					WHERE product_feed_id = %d",
+					$feed_id
+				),
 				ARRAY_A
 			);
+
+			if ( empty( $result ) ) {
+				return array();
+			}
 
 			$category_mapping = $wppfm_queries_class->read_category_mapping( $feed_id );
 
@@ -56,15 +65,22 @@ if ( ! class_exists( 'WPPRFM_Queries' ) ) :
 		}
 
 		public function get_review_feed_header_data( $feed_id ) {
+			$feed_id = absint( $feed_id );
+			if ( ! $feed_id ) {
+				return array();
+			}
 
-			/** @noinspection SqlResolve */
-			return $this->_wpdb->get_results(
-				"SELECT aggregator_name, publisher_name, publisher_favicon_url
-				FROM {$this->_wpdb->prefix}feedmanager_product_feed
-				WHERE product_feed_id = $feed_id
-				",
+			$rows = $this->_wpdb->get_results(
+				$this->_wpdb->prepare(
+					"SELECT aggregator_name, publisher_name, publisher_favicon_url
+					FROM {$this->_wpdb->prefix}feedmanager_product_feed
+					WHERE product_feed_id = %d",
+					$feed_id
+				),
 				ARRAY_A
-			)[0];
+			);
+
+			return ! empty( $rows ) ? $rows[0] : array();
 		}
 
 	}

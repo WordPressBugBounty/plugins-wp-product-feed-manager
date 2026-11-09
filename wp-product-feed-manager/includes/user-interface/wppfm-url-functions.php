@@ -24,6 +24,46 @@ function wppfm_on_any_own_plugin_page() {
 }
 
 /**
+ * Returns the sanitized request URI for read-only admin routing checks.
+ *
+ * @since 3.25.0
+ *
+ * @return string Empty string when REQUEST_URI is missing.
+ */
+function wppfm_get_sanitized_request_uri() {
+	if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
+		return '';
+	}
+
+	return esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+}
+
+/**
+ * Returns true when the current request targets wp-admin/admin-ajax.php (not merely mentions it in a query arg).
+ *
+ * @since 3.25.0
+ *
+ * @return boolean
+ */
+function wppfm_is_plugin_admin_ajax_request() {
+	if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+		return true;
+	}
+
+	$request_uri = wppfm_get_sanitized_request_uri();
+	if ( '' === $request_uri ) {
+		return false;
+	}
+
+	$path = wp_parse_url( $request_uri, PHP_URL_PATH );
+	if ( ! is_string( $path ) || '' === $path ) {
+		return false;
+	}
+
+	return (bool) preg_match( '#/wp-admin/admin-ajax\.php$#i', $path );
+}
+
+/**
  * Checks if the user is on one of the plugin pages but not on the option page
  * Also returns true when the current page cannot be defined
  *
@@ -35,7 +75,7 @@ function wppfm_on_any_own_plugin_page() {
  * @return boolean
  */
 function wppfm_on_own_main_plugin_page() {
-	$ref_url = isset($_SERVER['REQUEST_URI']) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+	$ref_url = wppfm_get_sanitized_request_uri();
 
 	// return true if the current page url has not been identified
 	if ( empty( $ref_url ) ) {
@@ -47,7 +87,7 @@ function wppfm_on_own_main_plugin_page() {
 	$page_param = wppfm_get_url_parameter( 'page' ) ?: '';
 
 	// return true if the url contains the plugin name under the page attribute or if it's an ajax call
-	if ( false === stripos( $page_param, WPPFM_PLUGIN_NAME ) && false === stripos( $ref_url, '/wp-admin/admin-ajax.php' ) && ! in_array( $page_param, $own_plugin_pages ) ) {
+	if ( false === stripos( $page_param, WPPFM_PLUGIN_NAME ) && ! wppfm_is_plugin_admin_ajax_request() && ! in_array( $page_param, $own_plugin_pages, true ) ) {
 		return false;
 	} else {
 		return true;

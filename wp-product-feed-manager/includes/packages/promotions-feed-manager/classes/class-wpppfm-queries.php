@@ -32,30 +32,36 @@ if ( ! class_exists( 'WPPPFM_Queries' ) ) :
 		}
 
 		public function read_feed( $feed_id ) {
+			$feed_id = absint( $feed_id );
 			if ( ! $feed_id ) {
 				return array( array() );
 			}
 
-			/** @noinspection SqlResolve */
 			return $this->_wpdb->get_results(
-				"SELECT product_feed_id, title, url, status_id, feed_type_id
-				FROM {$this->_wpdb->prefix}feedmanager_product_feed
-				WHERE product_feed_id = {$feed_id}",
+				$this->_wpdb->prepare(
+					"SELECT product_feed_id, title, url, status_id, feed_type_id
+					FROM {$this->_wpdb->prefix}feedmanager_product_feed
+					WHERE product_feed_id = %d",
+					$feed_id
+				),
 				ARRAY_A
 			);
 		}
 
 		public function get_meta_data( $feed_id ) {
+			$feed_id = absint( $feed_id );
 			if ( ! $feed_id ) {
 				return array();
 			}
 
-			/** @noinspection SqlResolve */
 			return $this->_wpdb->get_results(
-				"	SELECT meta_key, meta_value
-				FROM {$this->_wpdb->prefix}feedmanager_product_feedmeta
-				WHERE product_feed_id = {$feed_id}
-				ORDER BY meta_key DESC",
+				$this->_wpdb->prepare(
+					"SELECT meta_key, meta_value
+					FROM {$this->_wpdb->prefix}feedmanager_product_feedmeta
+					WHERE product_feed_id = %d
+					ORDER BY meta_key DESC",
+					$feed_id
+				),
 				ARRAY_A
 			);
 		}

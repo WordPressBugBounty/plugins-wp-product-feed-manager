@@ -1259,8 +1259,13 @@ if ( ! class_exists( 'WPPFM_Queries' ) ) :
 			$failed_ids = $this->_wpdb->get_results( "SELECT product_feed_id FROM $main_table WHERE status_id > '2' OR status_id = '0'", 'ARRAY_A' );
 
 			foreach ( $failed_ids as $feed_id ) {
-				$id          = $feed_id['product_feed_id'];
-				$base_status = $this->_wpdb->get_var( "SELECT base_status_id FROM $main_table WHERE product_feed_id = '$id'" );
+				$id          = absint( $feed_id['product_feed_id'] );
+				$base_status = $this->_wpdb->get_var(
+					$this->_wpdb->prepare(
+						"SELECT base_status_id FROM $main_table WHERE product_feed_id = %d",
+						$id
+					)
+				);
 				$new_status  = '1' === $base_status || '2' === $base_status ? $base_status : '2';
 
 				$this->_wpdb->update(

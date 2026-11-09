@@ -29,7 +29,10 @@ if ( ! class_exists( 'WPPRFM_Ajax_Data' ) ) :
 		public function myajax_get_product_review_feed_attributes() {
 
 			if ( wp_verify_nonce( filter_input( INPUT_POST, 'reviewFeedGetAttributesNonce', FILTER_SANITIZE_FULL_SPECIAL_CHARS ), 'wppfm-rf-ajax-review-feed-get-attributes-nonce' ) && current_user_can( 'edit_feeds' ) && is_admin() ) {
-				$feed_id = filter_input( INPUT_POST, 'feedId', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+				$feed_id = filter_input( INPUT_POST, 'feedId', FILTER_VALIDATE_INT );
+				if ( false === $feed_id ) {
+					$feed_id = -1;
+				}
 
 				$product_review_feed_attributes = WPPRFM_Attributes_List::get_review_feed_attributes();
 
@@ -56,9 +59,14 @@ if ( ! class_exists( 'WPPRFM_Ajax_Data' ) ) :
 				$review_feed_query_class  = new WPPRFM_Queries();
 				$product_feed_query_class = new WPPFM_Queries();
 
-				$feed_id = filter_input( INPUT_POST, 'sourceId', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+				$feed_id = absint( filter_input( INPUT_POST, 'sourceId', FILTER_SANITIZE_NUMBER_INT ) );
 
 				$result = $review_feed_query_class->read_feed( $feed_id );
+
+				if ( empty( $result ) ) {
+					echo wp_json_encode( array() );
+					exit;
+				}
 
 				// add the category mapping to the result
 				$category_mapping = $product_feed_query_class->read_category_mapping( $feed_id );
