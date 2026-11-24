@@ -245,15 +245,18 @@ function wppfm_duplicateBackupFile( fileName ) {
 /**
  * Exports the backup file to the user's download folder.
  *
+ * The file is streamed by an authenticated admin-post.php request instead of a direct link to the .sql file,
+ * because many servers and firewalls block public requests to .sql files. No download attribute is set, so a
+ * server error is shown to the user instead of being saved as the backup file.
+ *
  * @param {string} fileName the file name.
  */
 function wppfm_exportBackupFile( fileName ) {
 	const dataStorageElement = jQuery( '#wppfm-settings-page-data-storage' );
-	const uploadDir = dataStorageElement.data( 'wppfmWpUploadsUrl' );
+	const exportUrl = dataStorageElement.data( 'wppfmBackupExportUrl' );
 	const link = document.createElement('a');
 
-	link.href = uploadDir + '/wppfm-backups/' + fileName;
-	link.download = fileName; // Suggested file name for download.
+	link.href = exportUrl + '&file=' + encodeURIComponent( fileName );
 	document.body.appendChild(link);
 	link.click();
 	document.body.removeChild(link);

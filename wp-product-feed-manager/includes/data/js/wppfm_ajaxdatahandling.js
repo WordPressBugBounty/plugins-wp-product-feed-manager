@@ -585,7 +585,8 @@ function wppfm_deleteFeed( id, feedTitle ) {
 					if ( response === '1' ) {
 						// reset the feed list
 						wppfm_resetFeedList();
-						wppfm_showSuccessMessage( wppfm_feed_list_form_vars.feed_removed.replace( '%feedname%', feedTitle ) );
+						// The message is inserted as html, so the stored feed name must be escaped.
+						wppfm_showSuccessMessage( wppfm_feed_list_form_vars.feed_removed.replace( '%feedname%', wppfm_escapeHtml( feedTitle ) ) );
 						wppfm_hideWorkingSpinner();
 					} else {
 						// report the result to the user

@@ -7,10 +7,10 @@
  * Author URI: https://www.wpmarketingrobot.com
  * Developer: Michel Jongbloed
  * Developer URI: https://www.wpmarketingrobot.com
- * Version: 2.24.2
- * Modified: 23-10-2026
+ * Version: 2.25.0
+ * Modified: 24-11-2026
  * WC requires at least: 8.4
- * WC tested up to: 11.2.1
+ * WC tested up to: 11.3.1
  * License: GPL-3.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  *
@@ -28,7 +28,6 @@
  * You can read the GNU General Public License here <http://www.gnu.org/licenses/>.
  * Requires at least: 6.5
  * Requires Plugins: woocommerce
- * Tested up to: 7.1
  *
  * @package WordPress
  *
@@ -39,6 +38,21 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+/**
+ * Declares compatibility with WooCommerce HPOS (custom order tables).
+ *
+ * Registered at bootstrap so WooCommerce always receives the main plugin file path.
+ *
+ * @since 2.36.0
+ */
+function wppfm_declare_woocommerce_hpos_compatibility() {
+	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__ );
+	}
+}
+
+add_action( 'before_woocommerce_init', 'wppfm_declare_woocommerce_hpos_compatibility' );
 
 if ( ! class_exists( 'WP_Product_Feed_Manager' ) ) :
 
@@ -54,7 +68,7 @@ if ( ! class_exists( 'WP_Product_Feed_Manager' ) ) :
 		 *
 		 * @var string  Containing the version number of the plugin.
 		 */
-		public $version = '2.24.2';
+		public $version = '2.25.0';
 
 		/**
 		 * Author Name.
@@ -132,9 +146,6 @@ if ( ! class_exists( 'WP_Product_Feed_Manager' ) ) :
 			// keep only the mofile override so bundled translations are preferred when available.
 			// @since 3.18.0 Force premium builds to use bundled translations.
 			add_filter( 'load_textdomain_mofile', array( $this, 'prefer_bundled_translations' ), 10, 2 );
-
-			// Declare compatibility with custom order tables.
-			add_action( 'before_woocommerce_init', array( $this, 'declare_compatibility_for_custom_order_tables' ) );
 
 			// Invalidate custom product fields cache when third-party keywords option changes.
 			add_action( 'update_option_wppfm_third_party_attribute_keywords', array( $this, 'invalidate_custom_product_fields_cache' ), 10, 3 );
@@ -297,12 +308,14 @@ if ( ! class_exists( 'WP_Product_Feed_Manager' ) ) :
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 
 			// Include the admin menu and the includes file.
+			require_once __DIR__ . '/includes/application/wppfm-xml-text-functions.php';
 			require_once __DIR__ . '/includes/application/wppfm-feed-processing-support.php';
 			require_once __DIR__ . '/includes/application/wppfm-feed-product-counter.php';
 			require_once __DIR__ . '/includes/application/wppfm-feed-processor-functions.php';
 			require_once __DIR__ . '/includes/application/wppfm-cron-functions.php';
 			require_once __DIR__ . '/includes/user-interface/wppfm-admin-menu-functions.php';
 			require_once __DIR__ . '/includes/user-interface/wppfm-admin-actions.php';
+			require_once __DIR__ . '/includes/user-interface/wppfm-backup-export-actions.php'; // @since 3.25.0
 			require_once __DIR__ . '/includes/user-interface/wppfm-edit-feed-form-functions.php';
 			require_once __DIR__ . '/includes/user-interface/wppfm-admin-filters.php';
 			require_once __DIR__ . '/includes/data/wppfm-admin-functions.php';
@@ -369,18 +382,6 @@ if ( ! class_exists( 'WP_Product_Feed_Manager' ) ) :
 		public function invalidate_custom_product_fields_cache( $old_value, $value, $option ) {
 			delete_transient( 'wppfm_custom_product_fields_' . md5( (string) $old_value ) );
 			delete_transient( 'wppfm_custom_product_fields_' . md5( (string) $value ) );
-		}
-
-		/**
-		 * Registers a dismiss notice action, declaring compatibility with the WooCommerce custom order tables feature.
-		 *
-		 * @since 2.36.0
-		 * @noinspection PhpFullyQualifiedNameUsageInspection
-		 */
-		public function declare_compatibility_for_custom_order_tables() {
-			if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
-				\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__ );
-			}
 		}
 
 		/**

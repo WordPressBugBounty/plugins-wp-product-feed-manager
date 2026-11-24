@@ -5,7 +5,7 @@ Donate link: https://wpmarketingrobot.com/
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.24.2
+Stable tag: 2.25.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -225,6 +225,13 @@ Notes: These calls occur only in wp-admin for the features above. If you don’t
 3. Save and generate your feed
 
 == Changelog ==
+= 2.25.0 2026-11-24 =
+Fix - Fixed a vulnerability issue with the Feed Title
+Fix - Fixed several issues with the "exclude from feed" functionality
+Tweak - Changed the way the export of a backup file was send to the user
+Tweak - Added additional xml filtering to the feed generation process
+Tested - Tested up to WooCommerce 11.3.1.
+
 = 2.24.2 2026-11-03 =
 Fix - Fixed a vulnerability issue in the Review Feed generation process
 
@@ -502,5 +509,5 @@ Fixed an issue with a folder name with a capital letter that would cause error m
 * Added a > symbol to the selectable separator options
 
 === Upgrade Notice ===
-= 2.24.2 2026-11-03 =
+= 2.25.0 2026-11-24 =
 * Important: This update introduces additional tweaks and some bug fixes. We strongly recommend backing up your existing feeds before upgrading.

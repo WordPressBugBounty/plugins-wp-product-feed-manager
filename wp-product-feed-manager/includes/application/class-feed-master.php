@@ -565,6 +565,11 @@ if ( ! class_exists( 'WPPFM_Feed_Master_Class' ) ) :
 		 */
 		private function get_feed_start_line() {
 			$header_string = '';
+			$feed_id       = property_exists( $this->_feed, 'feedId' ) ? $this->_feed->feedId : null;
+
+			if ( null !== $feed_id && '' !== $feed_id ) {
+				$this->wppfm_set_xml_sanitize_context( $feed_id, null );
+			}
 
 			if ( $this->_feed->channel ) {
 				$file_extension = function_exists( 'wppfm_get_file_type' ) ? wppfm_get_file_type( $this->_feed->channel ) : 'xml';
@@ -584,6 +589,10 @@ if ( ! class_exists( 'WPPFM_Feed_Master_Class' ) ) :
 					$string        = $this->make_custom_header_string( $this->get_active_fields(), "\t" );
 					$header_string = $this->_channel_class->header( $string );
 				}
+			}
+
+			if ( null !== $feed_id && '' !== $feed_id ) {
+				$this->wppfm_clear_xml_sanitize_context();
 			}
 
 			return apply_filters( 'wppfm_header_string', $header_string, $this->_feed->feedId, $this->_feed->feedTypeId );

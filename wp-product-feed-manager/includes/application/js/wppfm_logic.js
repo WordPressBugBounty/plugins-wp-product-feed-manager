@@ -236,7 +236,8 @@ function wppfm_duplicateFeed( id, feedName ) {
 		id,
 		function( result ) {
 			if ( result ) {
-				wppfm_showSuccessMessage( wppfm_feed_list_form_vars.added_feed_copy.replace( '%feedname%', feedName ) );
+				// The message is inserted as html, so the stored feed name must be escaped.
+				wppfm_showSuccessMessage( wppfm_feed_list_form_vars.added_feed_copy.replace( '%feedname%', wppfm_escapeHtml( feedName ) ) );
 				wppfm_hideWorkingSpinner();
 			}
 		}
@@ -293,10 +294,11 @@ function wppfm_regenerateFeed( feedId ) {
  * 
  * @since 2.39.0 Fixed an issue where the "View feed" functions would not work if the user has the "Relative URL" plugin active.
  * @since 3.16.0 Improved URL validation to be more robust and language-independent
+ * @since 3.25.0 Only opens http(s) URLs, so a javascript: or data: URL ending in a feed file name is rejected.
  */
 function wppfm_viewFeed(url) {
 	// Check if URL is provided and appears to be a valid feed URL (xml, csv, txt, or tsv)
-	if (url && /\/wppfm-feeds\/.*\.(xml|csv|txt|tsv)$/.test(url)) {
+	if (url && /\/wppfm-feeds\/.*\.(xml|csv|txt|tsv)$/.test(url) && wppfm_isHttpUrl(url)) {
 		window.open(url);
 	} else {
 		// Show translated "feed not generated" message
@@ -305,6 +307,23 @@ function wppfm_viewFeed(url) {
 
 	// Deselect the view feed button
 	wppfm_enableViewFeedButtons();
+}
+
+/**
+ * Checks if a URL uses the http or https protocol.
+ *
+ * Relative URLs are resolved against the current page, so they stay valid when the "Relative URL" plugin is active.
+ *
+ * @param {string} url The URL to check.
+ * @returns {boolean} True if the resolved URL is an http(s) URL.
+ */
+function wppfm_isHttpUrl(url) {
+	try {
+		var protocol = new URL(url, window.location.href).protocol;
+		return 'http:' === protocol || 'https:' === protocol;
+	} catch (e) {
+		return false;
+	}
 }
 
 function wppfm_addRowValueEditor(

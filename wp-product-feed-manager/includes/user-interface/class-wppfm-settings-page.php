@@ -232,7 +232,7 @@ if ( ! class_exists( 'WPPFM_Settings_Page' ) ) :
 		private function add_data_storage() {
 			echo
 			'<div id="wppfm-settings-page-data-storage" class="wppfm-data-storage-element" 
-				data-wppfm-wp-uploads-url="' . esc_url( WPPFM_UPLOADS_URL ) . '"
+				data-wppfm-backup-export-url="' . esc_url( wppfm_get_backup_export_url() ) . '"
 				data-wppfm-plugin-version-id="' . esc_attr( WPPFM_PLUGIN_VERSION_ID ) . '" 
 				data-wppfm-plugin-version-nr="' . esc_attr( WPPFM_VERSION_NUM ) . '"
 				data-wppfm-plugin-distributor="' . esc_attr( WPPFM_PLUGIN_DISTRIBUTOR ) . '">

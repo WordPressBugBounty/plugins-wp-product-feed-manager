@@ -231,10 +231,6 @@ if ( ! class_exists( 'WPPFM_List_Table' ) ) :
 		 * @param string $status
 		 * @param string $title
 		 * @param string $feed_type
-		 *
-		 * @noinspection BadExpressionStatementJS
-		 * @noinspection JSVoidFunctionReturnValueUsed
-		 * @noinspection CommaExpressionJS
 		 */
 		private function feed_ready_action_links( $feed_id, $feed_url, $status, $title, $feed_type ) {
 			$file_exists    = 'No feed generated' !== $feed_url;
@@ -244,12 +240,14 @@ if ( ! class_exists( 'WPPFM_List_Table' ) ) :
 			$feed_type_link = wppfm_convert_string_with_spaces_to_lower_case_string_with_dashes( $feed_type );
 			$action_id      = wppfm_convert_string_with_spaces_to_lower_case_string_with_dashes( $title );
 
-			echo '<strong><a href="javascript:void(0);" id="wppfm-edit-' . esc_attr( $action_id ) . '-action" onclick="parent.location=\'admin.php?page=wppfm-feed-editor-page&feed-type=' . esc_attr( $feed_type_link ) . '&id=' . esc_attr( $feed_id ) . '\'">' . esc_html__( 'Edit', 'wp-product-feed-manager' ) . '</a>';
-			echo $file_exists ? ' | <a href="javascript:void(0);" id="wppfm-view-' . esc_html( $action_id ) . '-action" onclick="wppfm_viewFeed(\'' . esc_url( $feed_url ) . '\')">' . esc_html__( 'View', 'wp-product-feed-manager' ) . '</a>' : '';
-			echo ' | <a href="javascript:void(0);" id="wppfm-delete-' . esc_attr( $action_id ) . '-action" onclick="wppfm_deleteSpecificFeed(' . esc_html( $feed_id ) . ', \'' . esc_html( $file_name ) . '\')">' . esc_html__( 'Delete', 'wp-product-feed-manager' ) . '</a>';
-			echo $file_exists && 'Google Merchant Promotions Feed' !== $feed_type ? '<a href="javascript:void(0);" id="wppfm-deactivate-' . esc_attr( $action_id ) . '-action" onclick="wppfm_deactivateFeed(' . esc_attr( $feed_id ) . ')" id="feed-status-switch-' . esc_attr( $feed_id ) . '"> | ' . esc_html( $change_status ) . '</a>' : '';
-			echo ' | <a href="javascript:void(0);" id="wppfm-duplicate-' . esc_attr( $action_id ) . '-action" onclick="wppfm_duplicateFeed(' . esc_attr( $feed_id ) . ', \'' . esc_html( $title ) . '\')">' . esc_html__( 'Duplicate', 'wp-product-feed-manager' ) . '</a>';
-			echo 'Product Feed' === $feed_type ? ' | <a href="javascript:void(0);" id="wppfm-regenerate-' . esc_attr( $action_id ) . '-action" onclick="wppfm_regenerateFeed(' . esc_attr( $feed_id ) . ')">' . esc_html__( 'Regenerate', 'wp-product-feed-manager' ) . '</a></strong>' : '';
+			// All feed action links are handled by delegated listeners in wppfm_feed-list.js. Feed data must
+			// never be placed in an inline onclick handler, because the browser decodes HTML entities before running the handler code.
+			echo '<strong><a href="javascript:void(0);" id="wppfm-edit-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-edit-action" data-feed-id="' . esc_attr( $feed_id ) . '" data-feed-type="' . esc_attr( $feed_type_link ) . '">' . esc_html__( 'Edit', 'wp-product-feed-manager' ) . '</a>';
+			echo $file_exists ? ' | <a href="javascript:void(0);" id="wppfm-view-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-view-action" data-feed-url="' . esc_url( $feed_url ) . '">' . esc_html__( 'View', 'wp-product-feed-manager' ) . '</a>' : '';
+			echo ' | <a href="javascript:void(0);" id="wppfm-delete-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-delete-action" data-feed-id="' . esc_attr( $feed_id ) . '" data-feed-name="' . esc_attr( $file_name ) . '">' . esc_html__( 'Delete', 'wp-product-feed-manager' ) . '</a>';
+			echo $file_exists && 'Google Merchant Promotions Feed' !== $feed_type ? '<a href="javascript:void(0);" id="wppfm-deactivate-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-deactivate-action" data-feed-id="' . esc_attr( $feed_id ) . '" id="feed-status-switch-' . esc_attr( $feed_id ) . '"> | ' . esc_html( $change_status ) . '</a>' : '';
+			echo ' | <a href="javascript:void(0);" id="wppfm-duplicate-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-duplicate-action" data-feed-id="' . esc_attr( $feed_id ) . '" data-feed-name="' . esc_attr( $title ) . '">' . esc_html__( 'Duplicate', 'wp-product-feed-manager' ) . '</a>';
+			echo 'Product Feed' === $feed_type ? ' | <a href="javascript:void(0);" id="wppfm-regenerate-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-regenerate-action" data-feed-id="' . esc_attr( $feed_id ) . '">' . esc_html__( 'Regenerate', 'wp-product-feed-manager' ) . '</a></strong>' : '';
 		}
 
 		/**
@@ -260,10 +258,6 @@ if ( ! class_exists( 'WPPFM_List_Table' ) ) :
 		 * @param string $feed_url
 		 * @param string $title
 		 * @param string $feed_type
-		 *
-		 * @noinspection BadExpressionStatementJS
-		 * @noinspection JSVoidFunctionReturnValueUsed
-		 * @noinspection CommaExpressionJS
 		 */
 		private function feed_not_ready_action_links( $feed_id, $feed_url, $title, $feed_type ) {
 			if ( stripos( $feed_url, '/' ) ) {
@@ -276,9 +270,9 @@ if ( ! class_exists( 'WPPFM_List_Table' ) ) :
 			$feed_type_link = wppfm_convert_string_with_spaces_to_lower_case_string_with_dashes( $feed_type );
 			$action_id      = wppfm_convert_string_with_spaces_to_lower_case_string_with_dashes( $title );
 
-			echo '<strong><a href="javascript:void(0);" id="wppfm-edit-' . esc_attr( $action_id ) . '-action" onclick="parent.location=\'admin.php?page=wppfm-feed-editor-page&feed-type=' . esc_attr( $feed_type_link ) . '&id=' . esc_attr( $feed_id ) . '\'">' . esc_html__( 'Edit', 'wp-product-feed-manager' ) . '</a>';
-			echo ' | <a href="javascript:void(0);" id="wppfm-delete-' . esc_attr( $action_id ) . '-action" onclick="wppfm_deleteSpecificFeed(' . esc_attr( $feed_id ) . ', \'' . esc_attr( $file_name ) . '\')">' . esc_html__( 'Delete', 'wp-product-feed-manager' ) . '</a>';
-			echo 'Product Feed' === $feed_type ? ' | <a href="javascript:void(0);" id="wppfm-regenerate-' . esc_attr( $action_id ) . '-action" onclick="wppfm_regenerateFeed(' . esc_attr( $feed_id ) . ')">' . esc_html__( 'Regenerate', 'wp-product-feed-manager' ) . '</a></strong>' : '';
+			echo '<strong><a href="javascript:void(0);" id="wppfm-edit-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-edit-action" data-feed-id="' . esc_attr( $feed_id ) . '" data-feed-type="' . esc_attr( $feed_type_link ) . '">' . esc_html__( 'Edit', 'wp-product-feed-manager' ) . '</a>';
+			echo ' | <a href="javascript:void(0);" id="wppfm-delete-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-delete-action" data-feed-id="' . esc_attr( $feed_id ) . '" data-feed-name="' . esc_attr( $file_name ) . '">' . esc_html__( 'Delete', 'wp-product-feed-manager' ) . '</a>';
+			echo 'Product Feed' === $feed_type ? ' | <a href="javascript:void(0);" id="wppfm-regenerate-' . esc_attr( $action_id ) . '-action" class="wppfm-feed-regenerate-action" data-feed-id="' . esc_attr( $feed_id ) . '">' . esc_html__( 'Regenerate', 'wp-product-feed-manager' ) . '</a></strong>' : '';
 			$this->feed_status_checker_script( $feed_id );
 		}
 

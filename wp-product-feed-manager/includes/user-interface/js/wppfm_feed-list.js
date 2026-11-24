@@ -89,12 +89,13 @@ function wppfm_feedListTable( list ) {
 			nrProducts = wppfm_feed_list_form_vars.unknown_text;
 		}
 
+		// Stored feed data is escaped like the esc_html() output of the server-rendered list in WPPFM_List_Table.
 		htmlCode += '<tr id="feed-row">';
-		htmlCode += '<td id="title-' + feedId + '">' + list [ i ] [ 'title' ] + '</td>';
-		htmlCode += '<td id="url">' + feedUrl + '</td>';
-		htmlCode += '<td id="updated-' + feedId + '">' + list [ i ] [ 'updated' ] + '</td>';
-		htmlCode += '<td id="products-' + feedId + '">' + nrProducts + '</td>';
-		htmlCode += '<td id="type-' + feedId + '">' + list [ i ] [ 'feed_type_name' ] + '</td>';
+		htmlCode += '<td id="title-' + feedId + '">' + wppfm_escapeFeedListValue( list [ i ] [ 'title' ] ) + '</td>';
+		htmlCode += '<td id="url">' + wppfm_escapeFeedListValue( feedUrl ) + '</td>';
+		htmlCode += '<td id="updated-' + feedId + '">' + wppfm_escapeFeedListValue( list [ i ] [ 'updated' ] ) + '</td>';
+		htmlCode += '<td id="products-' + feedId + '">' + wppfm_escapeFeedListValue( nrProducts ) + '</td>';
+		htmlCode += '<td id="type-' + feedId + '">' + wppfm_escapeFeedListValue( list [ i ] [ 'feed_type_name' ] ) + '</td>';
 		htmlCode += '<td id="feed-status-' + feedId + '" style="color: ' + list [ i ] [ 'color' ] + '"><strong>';
 		htmlCode += statusString;
 		htmlCode += '</strong></td>';
@@ -123,17 +124,39 @@ function wppfm_getFeedTypeSlug( feedType ) {
 	return ( feedType || '' ).toString().trim().replace( /\s+/g, '-' ).toLowerCase();
 }
 
+/**
+ * Escapes a feed list value for use as html text or inside a double-quoted attribute.
+ *
+ * Non-string values such as numbers are converted first, because wppfm_escapeHtml() only handles strings.
+ *
+ * @param {*} value Value to escape.
+ * @returns {string} The escaped value, or an empty string for null and undefined.
+ */
+function wppfm_escapeFeedListValue( value ) {
+	return null === value || undefined === value ? '' : wppfm_escapeHtml( String( value ) );
+}
+
+/**
+ * Converts a feed title to the html-escaped part used in the ids of the action links of that feed.
+ *
+ * @param {string} title Title of the feed.
+ * @returns {string} Lowercase, dash-separated and html-escaped title.
+ */
+function wppfm_feedActionId( title ) {
+	return wppfm_escapeFeedListValue( ( title || '' ).toString().replace( / /g, '-' ).toLowerCase() );
+}
+
 function feedReadyActions( feedId, feedUrl, status, title, feedTypeName, feedType ) {
 	var fileExists   = 'No feed generated' !== feedUrl;
 	var fileName     = feedUrl.lastIndexOf( '/' ) > 0 ? feedUrl.slice( feedUrl.lastIndexOf( '/' ) - feedUrl.length + 1 ) : title;
 	var tabTitle     = wppfm_getFeedTypeSlug( feedType );
-	var actionId     = title.replace( / /g, '-' ).toLowerCase();
+	var actionId     = wppfm_feedActionId( title );
 	var changeStatus = 'ok' === status ? wppfm_feed_list_form_vars.list_deactivate : wppfm_feed_list_form_vars.list_activate;
 
-	var htmlCode = '<strong><a href="javascript:void(0);" id="wppfm-edit-' + actionId + '-action" onclick="parent.location=\'admin.php?page=wppfm-feed-editor-page&feed-type=' + tabTitle + '&id=' + feedId + '\'">' + wppfm_feed_list_form_vars.list_edit + ' </a>';
-	htmlCode    += fileExists ? ' | <a href="javascript:void(0);" id="wppfm-view-' + actionId + '-action" onclick="wppfm_viewFeed(\'' + feedUrl + '\')">' + wppfm_feed_list_form_vars.list_view + '</a>' : '';
-	htmlCode    += ' | <a href="javascript:void(0);" id="wppfm-delete-' + actionId + '-action" onclick="wppfm_deleteSpecificFeed(' + feedId + ', \'' + fileName + '\')">' + wppfm_feed_list_form_vars.list_delete + '</a>';
-	htmlCode    += fileExists ? '<a href="javascript:void(0);" id="wppfm-deactivate-' + actionId + '-action" onclick="wppfm_deactivateFeed(' + feedId + ')" id="feed-status-switch-' + feedId + '"> | ' + changeStatus + '</a>' : '';
+	var htmlCode = '<strong>' + wppfm_feedEditActionLink( feedId, actionId, tabTitle, wppfm_feed_list_form_vars.list_edit + ' ' );
+	htmlCode    += fileExists ? ' | ' + wppfm_feedViewActionLink( actionId, feedUrl ) : '';
+	htmlCode    += ' | ' + wppfm_feedDeleteActionLink( feedId, actionId, fileName, wppfm_feed_list_form_vars.list_delete );
+	htmlCode    += fileExists ? wppfm_feedDeactivateActionLink( feedId, actionId, ' | ' + changeStatus ) : '';
 	htmlCode    += wppfmEndOfActionsCode( feedId, actionId, title, feedType );
 	return htmlCode;
 }
@@ -141,19 +164,105 @@ function feedReadyActions( feedId, feedUrl, status, title, feedTypeName, feedTyp
 function feedNotReadyActions( feedId, feedUrl, title, feedType ) {
 	var fileName     = feedUrl.lastIndexOf( '/' ) > 0 ? feedUrl.slice( feedUrl.lastIndexOf( '/' ) - feedUrl.length + 1 ) : title;
 	var tabTitle     = wppfm_getFeedTypeSlug( feedType );
-	var actionId     = title.replace( / /g, '-' ).toLowerCase();
+	var actionId     = wppfm_feedActionId( title );
 
 	var htmlCode = '<strong>';
-	htmlCode    += '<a href="javascript:void(0);" id="wppfm-edit-' + actionId + '-action" onclick="parent.location=\'admin.php?page=wppfm-feed-editor-page&feed-type=' + tabTitle + '&id=' + feedId + '\'">' + wppfm_feed_list_form_vars.list_edit + '</a>';
-	htmlCode    += ' | <a href="javascript:void(0);" id="wppfm-delete-' + actionId + '-action" onclick="wppfm_deleteSpecificFeed(' + feedId + ', \'' + fileName + '\')"> ' + wppfm_feed_list_form_vars.list_delete + '</a>';
+	htmlCode    += wppfm_feedEditActionLink( feedId, actionId, tabTitle, wppfm_feed_list_form_vars.list_edit );
+	htmlCode    += ' | ' + wppfm_feedDeleteActionLink( feedId, actionId, fileName, ' ' + wppfm_feed_list_form_vars.list_delete );
 	htmlCode    += wppfmEndOfActionsCode( feedId, actionId, title, feedType );
 	htmlCode    += wppfm_addFeedStatusChecker( feedId );
 	return htmlCode;
 }
 
+/**
+ * Builds the Edit action link of a feed list row.
+ *
+ * Uses data attributes and a delegated click listener for the same reason as wppfm_feedDeleteActionLink().
+ *
+ * @param {string|number} feedId       Id of the feed.
+ * @param {string}        actionId     Html-escaped, feed-name based part of the link id (see wppfm_feedActionId()).
+ * @param {string}        feedTypeSlug Feed type slug used for the feed-type parameter of the feed editor url.
+ * @param {string}        label        Link text.
+ * @returns {string} Html code of the link.
+ */
+function wppfm_feedEditActionLink( feedId, actionId, feedTypeSlug, label ) {
+	return '<a href="javascript:void(0);" id="wppfm-edit-' + actionId + '-action" class="wppfm-feed-edit-action" data-feed-id="' + wppfm_escapeFeedListValue( feedId ) + '" data-feed-type="' + wppfm_escapeFeedListValue( feedTypeSlug ) + '">' + label + '</a>';
+}
+
+/**
+ * Builds the View action link of a feed list row.
+ *
+ * Uses data attributes and a delegated click listener for the same reason as wppfm_feedDeleteActionLink().
+ *
+ * @param {string} actionId Html-escaped, feed-name based part of the link id (see wppfm_feedActionId()).
+ * @param {string} feedUrl  Url of the feed file.
+ * @returns {string} Html code of the link.
+ */
+function wppfm_feedViewActionLink( actionId, feedUrl ) {
+	return '<a href="javascript:void(0);" id="wppfm-view-' + actionId + '-action" class="wppfm-feed-view-action" data-feed-url="' + wppfm_escapeFeedListValue( feedUrl ) + '">' + wppfm_feed_list_form_vars.list_view + '</a>';
+}
+
+/**
+ * Builds the Delete action link of a feed list row.
+ *
+ * The feed id and name are stored in data attributes and handled by a delegated click listener, because
+ * concatenating stored feed data into an inline onclick handler allows a quote in the name to inject script.
+ *
+ * @param {string|number} feedId   Id of the feed.
+ * @param {string}        actionId Html-escaped, feed-name based part of the link id (see wppfm_feedActionId()).
+ * @param {string}        feedName File name or title of the feed, used in the confirmation and removal.
+ * @param {string}        label    Link text.
+ * @returns {string} Html code of the link.
+ */
+function wppfm_feedDeleteActionLink( feedId, actionId, feedName, label ) {
+	return '<a href="javascript:void(0);" id="wppfm-delete-' + actionId + '-action" class="wppfm-feed-delete-action" data-feed-id="' + wppfm_escapeFeedListValue( feedId ) + '" data-feed-name="' + wppfm_escapeFeedListValue( feedName ) + '">' + label + '</a>';
+}
+
+/**
+ * Builds the Duplicate action link of a feed list row.
+ *
+ * Uses data attributes and a delegated click listener for the same reason as wppfm_feedDeleteActionLink().
+ *
+ * @param {string|number} feedId   Id of the feed.
+ * @param {string}        actionId Html-escaped, feed-name based part of the link id (see wppfm_feedActionId()).
+ * @param {string}        title    Title of the feed, used in the success message.
+ * @returns {string} Html code of the link.
+ */
+function wppfm_feedDuplicateActionLink( feedId, actionId, title ) {
+	return '<a href="javascript:void(0);" id="wppfm-duplicate-' + actionId + '-action" class="wppfm-feed-duplicate-action" data-feed-id="' + wppfm_escapeFeedListValue( feedId ) + '" data-feed-name="' + wppfm_escapeFeedListValue( title ) + '">' + wppfm_feed_list_form_vars.list_duplicate + '</a>';
+}
+
+/**
+ * Builds the Auto-on/Auto-off action link of a feed list row.
+ *
+ * Uses data attributes and a delegated click listener for the same reason as wppfm_feedDeleteActionLink().
+ *
+ * @param {string|number} feedId   Id of the feed.
+ * @param {string}        actionId Html-escaped, feed-name based part of the link id (see wppfm_feedActionId()).
+ * @param {string}        label    Link text, including the leading separator.
+ * @returns {string} Html code of the link.
+ */
+function wppfm_feedDeactivateActionLink( feedId, actionId, label ) {
+	var escapedFeedId = wppfm_escapeFeedListValue( feedId );
+	return '<a href="javascript:void(0);" id="wppfm-deactivate-' + actionId + '-action" class="wppfm-feed-deactivate-action" data-feed-id="' + escapedFeedId + '" id="feed-status-switch-' + escapedFeedId + '">' + label + '</a>';
+}
+
+/**
+ * Builds the Regenerate action link of a feed list row.
+ *
+ * Uses data attributes and a delegated click listener for the same reason as wppfm_feedDeleteActionLink().
+ *
+ * @param {string|number} feedId   Id of the feed.
+ * @param {string}        actionId Html-escaped, feed-name based part of the link id (see wppfm_feedActionId()).
+ * @returns {string} Html code of the link.
+ */
+function wppfm_feedRegenerateActionLink( feedId, actionId ) {
+	return '<a href="javascript:void(0);" id="wppfm-regenerate-' + actionId + '-action" class="wppfm-feed-regenerate-action" data-feed-id="' + wppfm_escapeFeedListValue( feedId ) + '">' + wppfm_feed_list_form_vars.list_regenerate + '</a>';
+}
+
 function wppfmEndOfActionsCode( feedId, actionId, title, feedType ) {
-	var htmlCode = ' | <a href="javascript:void(0);" id="wppfm-duplicate-' + actionId + '-action" onclick="wppfm_duplicateFeed(' + feedId + ', \'' + title + '\')">' + wppfm_feed_list_form_vars.list_duplicate + '</a>';
-	htmlCode += 'product-feed' === wppfm_getFeedTypeSlug( feedType ) ? ' | <a href="javascript:void(0);" id="wppfm-regenerate-' + actionId + '-action" onclick="wppfm_regenerateFeed(' + feedId + ')">' + wppfm_feed_list_form_vars.list_regenerate + '</a>' : '';
+	var htmlCode = ' | ' + wppfm_feedDuplicateActionLink( feedId, actionId, title );
+	htmlCode += 'product-feed' === wppfm_getFeedTypeSlug( feedType ) ? ' | ' + wppfm_feedRegenerateActionLink( feedId, actionId ) : '';
 	htmlCode += '</strong>';
 
 	return htmlCode;
@@ -368,5 +477,67 @@ function wppfm_updateFeedRowStatus( feedId, status ) {
  * Document ready actions
  */
 jQuery( function() {
-	// No actions required at the moment.
+	/**
+	 * Handles the action links (Edit, View, Delete, Auto-on/off, Duplicate and Regenerate) of the feed list.
+	 *
+	 * Delegated to the document so it covers both the server-rendered rows and the rows rebuilt by wppfm_feedListTable().
+	 * attr() is used instead of data() so jQuery does not convert the values to numbers or JSON.
+	 */
+	jQuery( document ).on(
+		'click',
+		'a.wppfm-feed-edit-action',
+		function( event ) {
+			event.preventDefault();
+			var link = jQuery( this );
+			// Encoded so the attribute values cannot add or change query parameters of the feed editor url.
+			parent.location = 'admin.php?page=wppfm-feed-editor-page&feed-type=' + encodeURIComponent( link.attr( 'data-feed-type' ) || '' ) + '&id=' + encodeURIComponent( link.attr( 'data-feed-id' ) || '' );
+		}
+	);
+
+	jQuery( document ).on(
+		'click',
+		'a.wppfm-feed-view-action',
+		function( event ) {
+			event.preventDefault();
+			wppfm_viewFeed( jQuery( this ).attr( 'data-feed-url' ) );
+		}
+	);
+
+	jQuery( document ).on(
+		'click',
+		'a.wppfm-feed-delete-action',
+		function( event ) {
+			event.preventDefault();
+			var link = jQuery( this );
+			wppfm_deleteSpecificFeed( link.attr( 'data-feed-id' ), link.attr( 'data-feed-name' ) );
+		}
+	);
+
+	jQuery( document ).on(
+		'click',
+		'a.wppfm-feed-deactivate-action',
+		function( event ) {
+			event.preventDefault();
+			wppfm_deactivateFeed( jQuery( this ).attr( 'data-feed-id' ) );
+		}
+	);
+
+	jQuery( document ).on(
+		'click',
+		'a.wppfm-feed-regenerate-action',
+		function( event ) {
+			event.preventDefault();
+			wppfm_regenerateFeed( jQuery( this ).attr( 'data-feed-id' ) );
+		}
+	);
+
+	jQuery( document ).on(
+		'click',
+		'a.wppfm-feed-duplicate-action',
+		function( event ) {
+			event.preventDefault();
+			var link = jQuery( this );
+			wppfm_duplicateFeed( link.attr( 'data-feed-id' ), link.attr( 'data-feed-name' ) );
+		}
+	);
 } );

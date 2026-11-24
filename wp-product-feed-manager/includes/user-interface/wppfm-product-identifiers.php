@@ -57,7 +57,7 @@ add_action( 'wppfm_woocommerce_product_feed_panel', 'wppfm_create_gtin_wc_suppor
  * @since 3.12.0 - Switched to using an input filter to sanitize the input.
  */
 function wppfm_save_custom_fields( $post_id ) {
-	if ( ! wp_verify_nonce( filter_input( INPUT_POST, 'wppfm_exclude_from_feed_nonce', FILTER_SANITIZE_FULL_SPECIAL_CHARS ), 'wppfm_exclude_from_feed_nonce_action' ) || ! current_user_can( 'edit_post', $post_id ) ) {
+	if ( ! wp_verify_nonce( filter_input( INPUT_POST, WPPFM_EXCLUDE_FROM_FEED_NONCE_NAME, FILTER_SANITIZE_FULL_SPECIAL_CHARS ), WPPFM_EXCLUDE_FROM_FEED_NONCE_ACTION ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return;
 	}
 
@@ -126,7 +126,7 @@ add_action( 'woocommerce_variation_options', 'wppfm_create_mpn_wc_variation_supp
  * @since 3.12.0 - Switched to using an input filter to sanitize the input.
  */
 function wppfm_save_variation_custom_fields( $variation_id, $id ) {
-	if ( ! wp_verify_nonce( filter_input( INPUT_POST, 'wppfm_exclude_from_feed_nonce', FILTER_SANITIZE_FULL_SPECIAL_CHARS ), 'wppfm_exclude_from_feed_nonce_action' ) || ! current_user_can( 'edit_post', $variation_id ) ) {
+	if ( ! wp_verify_nonce( filter_input( INPUT_POST, WPPFM_EXCLUDE_FROM_FEED_NONCE_NAME, FILTER_SANITIZE_FULL_SPECIAL_CHARS ), WPPFM_EXCLUDE_FROM_FEED_NONCE_ACTION ) || ! current_user_can( 'edit_post', $variation_id ) ) {
 		return;
 	}
 

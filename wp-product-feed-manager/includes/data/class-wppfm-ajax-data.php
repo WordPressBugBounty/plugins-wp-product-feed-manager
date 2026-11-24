@@ -76,6 +76,9 @@ if ( ! class_exists( 'WPPFM_Ajax_Data' ) ) :
 		 */
 		public function wppfm_get_list_of_backups() {
 			if ( wp_verify_nonce( filter_input( INPUT_POST, 'postBackupListNonce', FILTER_SANITIZE_FULL_SPECIAL_CHARS ), 'wppfm-ajax-backups-list-nonce' ) && current_user_can( 'manage_options' ) && is_admin() ) {
+				// Also protects backup folders that were created before the folder protection was introduced (@since 3.25.0).
+				WPPFM_Folders::protect_backup_folder();
+
 				echo wp_json_encode( $this->_files_class->make_list_of_active_backups() );
 			} else {
 				$this->show_not_allowed_error_message();

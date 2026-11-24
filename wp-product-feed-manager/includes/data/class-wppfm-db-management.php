@@ -147,10 +147,8 @@ if ( ! class_exists( 'WPPFM_Db_Management' ) ) :
 			$backup_file = WPPFM_BACKUP_DIR . '/' . $backup_file_name . '.sql';
 			$backup_path = str_replace( '\\', '/', $backup_file );
 
-			// Prepare the folder structure to support saving backup files.
-			if ( ! file_exists( WPPFM_BACKUP_DIR ) ) {
-				WPPFM_Folders::make_backup_folder();
-			}
+			// Prepare the folder structure to support saving backup files and make sure the folder is protected.
+			WPPFM_Folders::make_backup_folder();
 
 			if ( ! file_exists( $backup_path ) ) {
 				$backup_file_text = $backup_class->read_full_backup_data();

@@ -266,10 +266,10 @@ if ( ! class_exists( 'WPPFM_Google_Feed_Class' ) ) :
 
 		protected function header( $title, $description = '' ) {
 			// the check for convert_to_data_string function can be removed when all users have switched to plugin version 1.6 or higher
-			$title_string       = $this->convert_to_character_data_string( $title );
-			$home_link          = $this->convert_to_character_data_string( get_option( 'home' ) );
+			$title_string       = $this->convert_to_character_data_string( $title, 'channel title' );
+			$home_link          = $this->convert_to_character_data_string( get_option( 'home' ), 'link' );
 			$header_description = '' !== $description ? $description : "This product feed is created with the WP Product Feed Manager plugin. For more information visit https://www.wpmarketingrobot.com";
-			$description_string = $this->convert_to_character_data_string( $header_description );
+			$description_string = $this->convert_to_character_data_string( $header_description, 'channel description' );
 			$title_tag          = '<wf-connection-string>';
 
 			return '<?xml version="1.0"?>

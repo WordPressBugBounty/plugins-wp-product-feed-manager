@@ -493,8 +493,9 @@ if ( ! class_exists( 'WPPFM_Feed_Processor' ) ) :
 		 * @since 3.15.0 - Updated to use buffering for better performance.
 		 */
 		private function write_product_object( $product_placeholder, $feed_id, $product_id ) {
-
+			$this->wppfm_set_xml_sanitize_context( $feed_id, $product_id );
 			$product_text = $this->generate_feed_text( $product_placeholder );
+			$this->wppfm_clear_xml_sanitize_context();
 
 			// Buffer the output instead of writing immediately
 			return $this->buffer_product_output( $product_text, $feed_id, $product_id );

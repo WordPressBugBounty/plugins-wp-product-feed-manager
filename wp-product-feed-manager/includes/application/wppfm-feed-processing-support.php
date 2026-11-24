@@ -34,7 +34,16 @@ trait WPPFM_Processing_Support {
 	 */
 	private $_wppfm_performance_enabled_cache_feed_id = null;
 
-    
+	/**
+	 * Context for XML text sanitization warnings (feed, product, field).
+	 *
+	 * @since 3.25.0
+	 * @var array{feed_id: string|int|null, product_id: string|int|null}
+	 */
+	private $_wppfm_xml_sanitize_context = array(
+		'feed_id'    => null,
+		'product_id' => null,
+	);
 
 	/**
 	 * Returns the correct category for this specific product, based on the selection in the Category Mapping table.
@@ -1157,9 +1166,9 @@ trait WPPFM_Processing_Support {
 
 		if ( ! is_array( $xml_value ) && ! in_array( $key, $tags_with_sub_tags, true ) ) {
 			if ( in_array( $key, $cdata_keys, true ) ) {
-				$xml_value = $this->convert_to_character_data_string( $xml_value ); // Put in a ![CDATA[...]] bracket.
+				$xml_value = $this->convert_to_character_data_string( $xml_value, $key ); // Put in a ![CDATA[...]] bracket.
 			} else {
-				$xml_value = $this->convert_to_xml_value( $xml_value );
+				$xml_value = $this->convert_to_xml_value( $xml_value, $key );
 			}
 		}
 
@@ -1206,21 +1215,111 @@ trait WPPFM_Processing_Support {
 	}
 
 	/**
+	 * Sets context used when logging XML-invalid character removals.
+	 *
+	 * @param string|int|null $feed_id    Active feed ID.
+	 * @param string|int|null $product_id Active product ID, or null for channel/header fields.
+	 *
+	 * @return void
+	 */
+	protected function wppfm_set_xml_sanitize_context( $feed_id, $product_id = null ) {
+		$this->_wppfm_xml_sanitize_context = array(
+			'feed_id'    => $feed_id,
+			'product_id' => $product_id,
+		);
+	}
+
+	/**
+	 * Clears the XML sanitization logging context.
+	 *
+	 * @return void
+	 */
+	protected function wppfm_clear_xml_sanitize_context() {
+		$this->_wppfm_xml_sanitize_context = array(
+			'feed_id'    => null,
+			'product_id' => null,
+		);
+	}
+
+	/**
+	 * Logs a feed-process WARNING when XML 1.0–illegal characters were stripped from field text.
+	 *
+	 * @param array       $report    Output from wppfm_sanitize_xml_10_text_with_report().
+	 * @param string      $field_key Feed attribute / XML field name.
+	 *
+	 * @return void
+	 */
+	private function wppfm_maybe_log_xml_text_sanitization( $report, $field_key = '' ) {
+		if ( empty( $report['changed'] ) || empty( $report['removed_count'] ) ) {
+			return;
+		}
+
+		if ( ! function_exists( 'wppfm_process_logger_is_active' ) || ! wppfm_process_logger_is_active() ) {
+			return;
+		}
+
+		$feed_id = $this->_wppfm_xml_sanitize_context['feed_id'] ?? null;
+		if ( null === $feed_id || '' === $feed_id ) {
+			if ( class_exists( 'WPPFM_Feed_Process_Logging' ) ) {
+				$feed_id = WPPFM_Feed_Process_Logging::resolve_log_feed_id( '' );
+			}
+		}
+
+		if ( null === $feed_id || '' === $feed_id ) {
+			return;
+		}
+
+		$codepoints = ! empty( $report['removed_codepoints'] ) ? implode( ', ', $report['removed_codepoints'] ) : 'unknown';
+		$count      = (int) $report['removed_count'];
+		$field      = '' !== $field_key ? $field_key : 'feed field';
+
+		$product_id = $this->_wppfm_xml_sanitize_context['product_id'] ?? null;
+		if ( null !== $product_id && '' !== $product_id ) {
+			$message = sprintf(
+				'Removed %1$d XML-invalid character%2$s (%3$s) from feed field "%4$s" while processing product %5$s.',
+				$count,
+				1 === $count ? '' : 's',
+				$codepoints,
+				$field,
+				$product_id
+			);
+		} else {
+			$message = sprintf(
+				'Removed %1$d XML-invalid character%2$s (%3$s) from feed field "%4$s" while building the feed.',
+				$count,
+				1 === $count ? '' : 's',
+				$codepoints,
+				$field
+			);
+		}
+
+		do_action( 'wppfm_feed_generation_message', $feed_id, $message, 'WARNING' );
+	}
+
+	/**
 	 * Converts an ordinary XML string into a CDATA string as long as it's not only a numeric value.
 	 *
-	 * @param string $string XML string to convert.
+	 * @param string $string    XML string to convert.
+	 * @param string $field_key Optional feed field name for sanitization logging.
 	 *
 	 * @since 2.34.0. Added an utf8 check and rewritten the CDATA string rule.
 	 * @since 3.5.0. Replaced the deprecated utf8_encode with mb_convert_encoding.
+	 * @since 3.25.0. Strips XML 1.0–illegal characters and logs removals when process logging is enabled.
 	 * @return string the CDATA string.
 	 */
-	protected function convert_to_character_data_string( $string ) {
+	protected function convert_to_character_data_string( $string, $field_key = '' ) {
 		if ( is_numeric( $string ) ) {
 			return $string;
 		}
 
-		if ( mb_detect_encoding( $string, 'UTF-8' ) ) { // string contains non-UTF-8 characters so they should be removed
-			$string = mb_convert_encoding( $string, 'UTF-8', mb_detect_encoding( $string ));
+		if ( ! mb_check_encoding( $string, 'UTF-8' ) ) {
+			$from_encoding = mb_detect_encoding( $string, mb_detect_order(), true );
+			$string        = mb_convert_encoding( $string, 'UTF-8', $from_encoding ? $from_encoding : 'UTF-8' );
+		}
+
+		if ( function_exists( 'wppfm_sanitize_xml_10_text_with_report' ) ) {
+			list( $string, $report ) = wppfm_sanitize_xml_10_text_with_report( $string );
+			$this->wppfm_maybe_log_xml_text_sanitization( $report, $field_key );
 		}
 
 		return '<![CDATA[' . str_replace( ']]>', ']]]]><![CDATA[>', $string ) . ']]>';
@@ -1320,10 +1419,17 @@ trait WPPFM_Processing_Support {
 	 * Replaces certain characters to get a valid XML value.
 	 *
 	 * @param string $value_string the original value.
+	 * @param string $field_key    Optional feed field name for sanitization logging.
 	 *
+	 * @since 3.25.0. Strips XML 1.0–illegal characters before XML entity escaping.
 	 * @return string converted string.
 	 */
-	public function convert_to_xml_value( $value_string ) {
+	public function convert_to_xml_value( $value_string, $field_key = '' ) {
+		if ( function_exists( 'wppfm_sanitize_xml_10_text_with_report' ) ) {
+			list( $value_string, $report ) = wppfm_sanitize_xml_10_text_with_report( $value_string );
+			$this->wppfm_maybe_log_xml_text_sanitization( $report, $field_key );
+		}
+
 		$string_without_tags = wp_strip_all_tags( $value_string );
 		$prep_string         = str_replace(
 			array(

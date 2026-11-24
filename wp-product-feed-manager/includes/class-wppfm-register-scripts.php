@@ -304,6 +304,9 @@ if ( ! class_exists( 'WPPFM_Register_Scripts' ) ) :
 		 */
 		$source_url = $this->wppfm_normalize_uploads_url_host( $source_url );
 
+			// Align script URLs with the request scheme (e.g. DDEV/HSTS serves HTTPS while siteurl stays HTTP).
+			$source_url = set_url_scheme( $source_url, is_ssl() ? 'https' : 'http' );
+
 			/**
 			 * Filters the resolved channel source URL.
 			 *

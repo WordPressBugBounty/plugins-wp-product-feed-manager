@@ -1,0 +1,21 @@
+#wppfm_product_feed_tab p.form-field.wppfm-exclude-from-feed-checkbox-variable_field input.checkbox {
+	float: left;
+	margin: 4px 0 !important;
+	vertical-align: middle;
+}
+
+#wppfm_product_feed_tab p.form-field.wppfm-exclude-from-feed-checkbox-variable_field label.wppfm-exclude-from-feed-description-label {
+	display: inline;
+	float: none;
+	width: auto;
+	max-width: none;
+	margin: 0 0 0 7px;
+	padding: 0;
+	clear: none;
+	vertical-align: baseline;
+	font-weight: normal;
+}
+
+#wppfm_product_feed_tab p.form-field.wppfm-exclude-from-feed-checkbox-variable_field #wppfm-exclude-from-feed-variation-summary {
+	display: none;
+}
