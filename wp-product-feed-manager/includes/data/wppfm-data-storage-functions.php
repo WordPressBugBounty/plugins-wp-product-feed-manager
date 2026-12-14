@@ -135,6 +135,82 @@ function wppfm_is_valid_ajax_feed_column_name( $column_name ) {
 }
 
 /**
+ * Returns wpdb format placeholders keyed by feed table column name.
+ *
+ * Formats are derived from the plugin conversion table and must never come from
+ * AJAX payloads because they are inserted into SQL by wpdb::insert() and update().
+ *
+ * @since 3.26.0
+ *
+ * @return array<string, string> Map of column name => '%d' or '%s'.
+ */
+function wppfm_get_ajax_feed_column_wpdb_formats() {
+	static $wpdb_formats = null;
+
+	if ( null !== $wpdb_formats ) {
+		return $wpdb_formats;
+	}
+
+	$wpdb_formats = array();
+
+	$feed_types = apply_filters(
+		'wppfm_ajax_feed_data_feed_types',
+		array(
+			'product-feed',
+			'google-product-review-feed',
+			'google-merchant-promotions-feed',
+		)
+	);
+
+	foreach ( (array) $feed_types as $feed_type ) {
+		$conversion_table = wppfm_ajax_feed_data_to_database_array( $feed_type );
+
+		foreach ( (array) $conversion_table as $conversion_item ) {
+			if ( ! is_object( $conversion_item ) || empty( $conversion_item->db ) || empty( $conversion_item->type ) ) {
+				continue;
+			}
+
+			// product_feed_id is only used in the WHERE clause, never as a SET column.
+			if ( 'product_feed_id' === $conversion_item->db ) {
+				continue;
+			}
+
+			if ( '%d' !== $conversion_item->type && '%s' !== $conversion_item->type ) {
+				continue;
+			}
+
+			$wpdb_formats[ $conversion_item->db ] = $conversion_item->type;
+		}
+	}
+
+	/**
+	 * Filters server-defined wpdb format placeholders for AJAX-writable feed columns.
+	 *
+	 * @since 3.26.0
+	 *
+	 * @param array<string, string> $wpdb_formats Column name => '%d' or '%s'.
+	 */
+	$wpdb_formats = apply_filters( 'wppfm_ajax_feed_column_wpdb_formats', $wpdb_formats );
+
+	return $wpdb_formats;
+}
+
+/**
+ * Returns the wpdb format placeholder for a single feed column.
+ *
+ * @since 3.26.0
+ *
+ * @param string $column_name Feedmanager_product_feed column name.
+ *
+ * @return string|false '%d', '%s', or false when the column has no known format.
+ */
+function wppfm_get_ajax_feed_column_wpdb_format( $column_name ) {
+	$wpdb_formats = wppfm_get_ajax_feed_column_wpdb_formats();
+
+	return $wpdb_formats[ $column_name ] ?? false;
+}
+
+/**
  * Returns an array with all the feed names.
  *
  * @return array with all the feed names as strings.

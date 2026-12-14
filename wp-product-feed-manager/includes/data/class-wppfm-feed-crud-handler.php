@@ -23,7 +23,7 @@ if ( ! class_exists( 'WPPFM_Feed_CRUD_Handler' ) ) :
 
 			// convert the feed data to a database format
 			$feed_data_to_store = $data_class->convert_ajax_feed_data_to_database_format( $feed_data );
-			$feed_data_types    = $data_class->get_types_from_feed_data( $feed_data_to_store, $feed_data );
+			$feed_data_types    = $data_class->get_types_from_feed_data( $feed_data_to_store );
 
 			self::add_fixed_data_fields( $feed_data_to_store, $feed_data_types, $feed_id );
 

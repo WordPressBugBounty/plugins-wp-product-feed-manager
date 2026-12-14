@@ -469,49 +469,211 @@ if ( ! class_exists( 'WPPFM_Feed_Processor' ) ) :
 				return 'filtered';
 			}
 
-			if ( $product_placeholder ) {
-				// The wppfm_feed_item_value filter allows users to modify the data that goes into the feed. The $data variable contains an array
-				// with all the data that goes into the feed, with the item name as a key.
-				$product_placeholder = apply_filters( 'wppfm_feed_item_value', $product_placeholder, $this->_feed_data->feedId, $product_id );
-				return $this->write_product_object( $product_placeholder, $this->_feed_data->feedId, $product_id );
-			} else {
-				$message = sprintf( 'Product %s has no data to write to the feed', $product_id );
-				do_action( 'wppfm_feed_generation_message', $this->_feed_data->feedId, $message, 'ERROR' );
+			return $this->write_feed_items_for_product( $product_id, $product_placeholder );
+		}
+
+		/**
+		 * Writes the main feed row and any additional rows registered via extension filters.
+		 *
+		 * @param string       $product_id          WooCommerce product ID from the feed queue.
+		 * @param array        $product_placeholder Built feed attribute map before wppfm_feed_item_value.
+		 *
+		 * @return string|false 'product added', 'filtered' is handled earlier; false on failure.
+		 * @since 3.26.0
+		 */
+		private function write_feed_items_for_product( $product_id, $product_placeholder ) {
+			$feed_id = $this->_feed_data->feedId;
+
+			$base_product_placeholder = is_array( $product_placeholder ) ? $product_placeholder : array();
+
+			// The wppfm_feed_item_value filter allows users to modify the data that goes into the feed.
+			$filtered_product_placeholder = apply_filters( 'wppfm_feed_item_value', $base_product_placeholder, $feed_id, $product_id );
+			$filtered_for_hooks           = is_array( $filtered_product_placeholder ) ? $filtered_product_placeholder : array();
+
+			/**
+			 * Register extra feed rows for a single queued product (e.g. configurable dimensions on a simple product).
+			 *
+			 * @since 3.26.0
+			 *
+			 * @param array  $additional_items            List of feed row attribute maps; default empty.
+			 * @param string $feed_id                     Feed ID.
+			 * @param string $product_id                  WooCommerce product ID.
+			 * @param array  $filtered_product_placeholder Main row after wppfm_feed_item_value (may be empty).
+			 * @param array  $base_product_placeholder     Main row before wppfm_feed_item_value (for cloning fields).
+			 */
+			$additional_items = apply_filters(
+				'wppfm_additional_feed_items',
+				array(),
+				$feed_id,
+				$product_id,
+				$filtered_for_hooks,
+				$base_product_placeholder
+			);
+
+			$additional_items = $this->normalize_additional_feed_items( $additional_items );
+
+			$main_written        = false;
+			$additional_written  = false;
+			$had_write_failure   = false;
+
+			if ( $this->is_writable_feed_placeholder( $filtered_product_placeholder ) ) {
+				$main_result = $this->write_product_object( $filtered_product_placeholder, $feed_id, $product_id, true );
+				if ( false === $main_result ) {
+					$had_write_failure = true;
+				} elseif ( 'product added' === $main_result ) {
+					$main_written = true;
+				}
+			}
+
+			foreach ( $additional_items as $index => $item ) {
+				/**
+				 * Filter one additional feed row before it is serialized.
+				 *
+				 * @since 3.26.0
+				 *
+				 * @param array  $item       Feed row attribute map.
+				 * @param string $feed_id    Feed ID.
+				 * @param string $product_id WooCommerce product ID.
+				 * @param int    $index      Zero-based index in the additional rows list.
+				 */
+				$item = apply_filters( 'wppfm_additional_feed_item_value', $item, $feed_id, $product_id, $index );
+
+				if ( ! $this->is_writable_feed_placeholder( $item ) ) {
+					$message = sprintf(
+						'Skipped additional feed item at index %1$d for product %2$s because it has no writable field data.',
+						$index,
+						$product_id
+					);
+					do_action( 'wppfm_feed_generation_message', $feed_id, $message, 'WARNING' );
+					continue;
+				}
+
+				$item_result = $this->write_product_object( $item, $feed_id, $product_id, false );
+				if ( false === $item_result ) {
+					$had_write_failure = true;
+				} elseif ( 'product added' === $item_result ) {
+					$additional_written = true;
+
+					/**
+					 * Fires after an additional feed row is buffered successfully.
+					 *
+					 * @since 3.26.0
+					 *
+					 * @param string $feed_id    Feed ID.
+					 * @param string $product_id WooCommerce product ID.
+					 * @param array  $item       Feed row attribute map written to the feed.
+					 * @param int    $index      Zero-based index in the additional rows list.
+					 */
+					do_action( 'wppfm_additional_feed_item_written', $feed_id, $product_id, $item, $index );
+				}
+			}
+
+			if ( $had_write_failure ) {
 				return false;
 			}
+
+			if ( $main_written || $additional_written ) {
+				return 'product added';
+			}
+
+			$message = sprintf( 'Product %s has no data to write to the feed', $product_id );
+			do_action( 'wppfm_feed_generation_message', $feed_id, $message, 'ERROR' );
+
+			return false;
+		}
+
+		/**
+		 * Whether a feed row attribute map can be serialized to the feed file.
+		 *
+		 * @param mixed $placeholder Candidate row data.
+		 *
+		 * @return bool
+		 * @since 3.26.0
+		 */
+		private function is_writable_feed_placeholder( $placeholder ) {
+			if ( ! is_array( $placeholder ) || empty( $placeholder ) ) {
+				return false;
+			}
+
+			foreach ( $placeholder as $value ) {
+				if ( ! is_scalar( $value ) && ! is_array( $value ) ) {
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		/**
+		 * Ensures wppfm_additional_feed_items returns a zero-indexed list of rows.
+		 *
+		 * @param mixed $additional_items Value from wppfm_additional_feed_items.
+		 *
+		 * @return array<int, array>
+		 * @since 3.26.0
+		 */
+		private function normalize_additional_feed_items( $additional_items ) {
+			if ( ! is_array( $additional_items ) || empty( $additional_items ) ) {
+				return array();
+			}
+
+			if ( ! array_key_exists( 0, $additional_items ) && $this->is_writable_feed_placeholder( $additional_items ) ) {
+				return array( $additional_items );
+			}
+
+			$normalized = array();
+			foreach ( $additional_items as $item ) {
+				if ( $this->is_writable_feed_placeholder( $item ) ) {
+					$normalized[] = $item;
+				}
+			}
+
+			return $normalized;
 		}
 
 		/**
 		 * Appends a processed product to the feed.
 		 * Uses buffering to reduce file I/O operations.
 		 *
-		 * @param array  $product_placeholder an array with the product data to be written to the feed file.
-		 * @param string $feed_id             the id of the feed.
-		 * @param string $product_id          the id of the product.
+		 * @param array       $product_placeholder an array with the product data to be written to the feed file.
+		 * @param string      $feed_id             the id of the feed.
+		 * @param string      $product_id          the id of the product.
+		 * @param bool        $is_primary_row      Whether this row is the main product row (fires wppfm_add_product_to_feed).
 		 *
-		 * @return string product added or boolean false.
+		 * @return string product added, skipped, or boolean false.
 		 * @since 3.15.0 - Updated to use buffering for better performance.
+		 * @since 3.26.0 - Skips empty serialized rows; optional additional rows without duplicating product-added action.
 		 */
-		private function write_product_object( $product_placeholder, $feed_id, $product_id ) {
-			$this->wppfm_set_xml_sanitize_context( $feed_id, $product_id );
+		private function write_product_object( $product_placeholder, $feed_id, $product_id, $is_primary_row = true ) {
+			$sanitize_context_id = $product_id;
+			if ( ! $is_primary_row && is_array( $product_placeholder ) && isset( $product_placeholder['id'] ) && '' !== (string) $product_placeholder['id'] ) {
+				$sanitize_context_id = (string) $product_placeholder['id'];
+			}
+
+			$this->wppfm_set_xml_sanitize_context( $feed_id, $sanitize_context_id );
 			$product_text = $this->generate_feed_text( $product_placeholder );
 			$this->wppfm_clear_xml_sanitize_context();
 
-			// Buffer the output instead of writing immediately
-			return $this->buffer_product_output( $product_text, $feed_id, $product_id );
+			return $this->buffer_product_output( $product_text, $feed_id, $product_id, $is_primary_row );
 		}
 
 		/**
 		 * Buffer product output for batch writing.
 		 *
-		 * @param string $product_text  The generated product text.
-		 * @param string $feed_id       Feed ID.
-		 * @param string $product_id    Product ID.
+		 * @param string $product_text          The generated product text.
+		 * @param string $feed_id               Feed ID.
+		 * @param string $product_id            Product ID.
+		 * @param bool   $is_primary_row        When true, fires wppfm_add_product_to_feed after a successful buffer.
 		 *
-		 * @return string 'product added' on success, false on failure.
+		 * @return string 'product added', 'skipped', or false on failure.
 		 * @since 3.15.0
+		 * @since 3.26.0 - Does not buffer or count empty rows.
 		 */
-		private function buffer_product_output( $product_text, $feed_id, $product_id ) {
+		private function buffer_product_output( $product_text, $feed_id, $product_id, $is_primary_row = true ) {
+			if ( '' === $product_text ) {
+				return 'skipped';
+			}
+
 			// Initialize buffer if not already initialized
 			if ( ! isset( $this->file_write_buffer ) ) {
 				$this->file_write_buffer = array();
@@ -533,6 +695,10 @@ if ( ! class_exists( 'WPPFM_Feed_Processor' ) ) :
 				}
 			}
 
+			if ( $is_primary_row ) {
+				// @since 2.3.0
+				do_action( 'wppfm_add_product_to_feed', $feed_id, $product_id );
+			}
 
 			return 'product added';
 		}

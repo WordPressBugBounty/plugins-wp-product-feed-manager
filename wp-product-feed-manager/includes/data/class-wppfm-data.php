@@ -524,6 +524,7 @@ if ( ! class_exists( 'WPPFM_Data' ) ) :
 		 * @since 2.5.0
 		 *
 		 * @since 3.24.0 implemented a conversion to integer for %d value items.
+		 * @since 3.26.0 uses server-defined column formats instead of client-supplied types.
 		 */
 		public function convert_ajax_feed_data_to_database_format( $feed_data ) {
 			$result = array();
@@ -533,7 +534,7 @@ if ( ! class_exists( 'WPPFM_Data' ) ) :
 			}
 
 			foreach ( $feed_data as $data_item ) {
-				if ( ! is_object( $data_item ) || ! isset( $data_item->name, $data_item->type, $data_item->value ) ) {
+				if ( ! is_object( $data_item ) || ! isset( $data_item->name, $data_item->value ) ) {
 					continue;
 				}
 
@@ -546,8 +547,13 @@ if ( ! class_exists( 'WPPFM_Data' ) ) :
 					continue;
 				}
 
-				// Only accept wpdb placeholders used by the feed editor conversion table.
-				if ( '%d' !== $data_item->type && '%s' !== $data_item->type ) {
+				// Ignore duplicate column names so first occurrence wins for the stored value.
+				if ( array_key_exists( $data_item->name, $result ) ) {
+					continue;
+				}
+
+				$wpdb_format = wppfm_get_ajax_feed_column_wpdb_format( $data_item->name );
+				if ( false === $wpdb_format ) {
 					continue;
 				}
 
@@ -559,34 +565,32 @@ if ( ! class_exists( 'WPPFM_Data' ) ) :
 					$data_item->value = $this->get_country_id_from_short_code( $data_item->value )->country_id;
 				}
 
-				$result[ $data_item->name ] = '%d' !== $data_item->type ? $data_item->value : intval( $data_item->value );
+				$result[ $data_item->name ] = '%d' === $wpdb_format ? intval( $data_item->value ) : $data_item->value;
 			}
 
 			return $result;
 		}
 
 		/**
-		 * Gets the correct data types from the feed data and puts them into an array in the correct order.
+		 * Gets wpdb format placeholders for feed data in the same order as the data array keys.
 		 *
-		 * @param $feed_data
-		 * @param $ajax_feed_data
+		 * @param array $feed_data Column => value pairs from convert_ajax_feed_data_to_database_format().
 		 *
 		 * @return array
 		 * @since 2.5.0
 		 *
+		 * @since 3.26.0 formats are resolved from the server conversion table, not AJAX payloads.
 		 */
-		public function get_types_from_feed_data( $feed_data, $ajax_feed_data ) {
+		public function get_types_from_feed_data( $feed_data ) {
 			$result = array();
 
 			foreach ( $feed_data as $data_key => $value ) {
-				$feed_item = array_filter(
-					$ajax_feed_data,
-					function ( $item ) use ( $data_key ) {
-						return $item->name === $data_key;
-					}
-				);
+				$wpdb_format = wppfm_get_ajax_feed_column_wpdb_format( $data_key );
+				if ( false === $wpdb_format ) {
+					continue;
+				}
 
-				$result[] = reset( $feed_item )->type;
+				$result[] = $wpdb_format;
 			}
 
 			return $result;
